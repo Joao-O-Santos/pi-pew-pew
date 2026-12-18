@@ -14,7 +14,6 @@ export function parseWebUrl(input: string, options: { allowFile?: boolean } = {}
       `PEW-PEW: unsupported URL protocol ${url.protocol || "(none)"}; use HTTP or HTTPS${options.allowFile ? " or a local file for screenshots" : ""}`,
     );
   }
-  if (!localFile) url.hash = "";
   return url;
 }
 

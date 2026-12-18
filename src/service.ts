@@ -76,6 +76,7 @@ export class WebService {
     }
     const screenshotWait = waitMs ?? LIMITS.screenshotDefaultWaitMs;
     const initial = parseWebUrl(requestedUrl, { allowFile: mode === "screenshot" });
+    if (mode !== "screenshot") initial.hash = "";
     const operation = controlledSignal(
       parentSignal,
       mode === "fetch" ? LIMITS.fetchTimeoutMs : LIMITS.chromiumTimeoutMs,

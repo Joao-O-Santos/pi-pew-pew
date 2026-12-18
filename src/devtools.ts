@@ -78,21 +78,38 @@ export async function inspectPage(
     }
     return value;
   };
-  const write = (method: string, params?: object) =>
+  const write = (id: number, method: string, params?: object) =>
     new Promise<void>((resolve, reject) => {
       signal.throwIfAborted();
-      input.write(`${JSON.stringify({ id: ++id, method, params, sessionId })}\0`, (error) => {
+      input.write(`${JSON.stringify({ id, method, params, sessionId })}\0`, (error) => {
         if (error) reject(error);
         else resolve();
       });
     });
-  const send = async <T>(method: string, params?: object): Promise<T> => {
-    await write(method, params);
-    for (;;) {
-      const message = await next();
-      if (message.id !== id) continue;
-      if (message.error) throw new Error(`PEW-PEW: Chromium ${method}: ${message.error.message}`);
-      return message.result as T;
+  const send = async <T>(method: string, params?: object, wait = 0): Promise<T> => {
+    const commandId = ++id;
+    const receive = async () => {
+      for (;;) {
+        const message = await next();
+        if (message.id !== commandId) continue;
+        if (message.error) throw new Error(`PEW-PEW: Chromium ${method}: ${message.error.message}`);
+        return message.result as T;
+      }
+    };
+    if (wait === 0) {
+      await write(commandId, method, params);
+      return receive();
+    }
+    // Keep reading events before the delayed command is sent and until its reply arrives.
+    const timer = new AbortController();
+    try {
+      const command = delay(wait, undefined, {
+        signal: AbortSignal.any([signal, timer.signal]),
+      }).then(() => write(commandId, method, params));
+      const [, result] = await Promise.all([command, receive()]);
+      return result;
+    } finally {
+      timer.abort();
     }
   };
 
@@ -115,8 +132,12 @@ export async function inspectPage(
   }
   await send("Page.enable");
   await send("Page.setLifecycleEventsEnabled", { enabled: true });
-  const frameTree = () =>
-    send<{ frameTree: { frame: { id: string; loaderId: string } } }>("Page.getFrameTree");
+  const frameTree = (wait = 0) =>
+    send<{ frameTree: { frame: { id: string; loaderId: string } } }>(
+      "Page.getFrameTree",
+      undefined,
+      wait,
+    );
   mainFrame = (await frameTree()).frameTree.frame.id;
   const navigation = await send<{ loaderId?: string; errorText?: string; isDownload?: boolean }>(
     "Page.navigate",
@@ -142,9 +163,8 @@ export async function inspectPage(
     result = { dom: outerHTML };
   } else {
     if (waitMs > 0) {
-      await delay(waitMs, undefined, { signal });
-      // Consume queued navigation events and check the document before requesting pixels.
-      checkNavigation((await frameTree()).frameTree.frame.loaderId);
+      // Check the document at the end of the wait before requesting pixels.
+      checkNavigation((await frameTree(waitMs)).frameTree.frame.loaderId);
     }
     const { data } = await send<{ data: string }>("Page.captureScreenshot", { format: "png" });
     const screenshot = Buffer.from(data, "base64");
@@ -155,7 +175,7 @@ export async function inspectPage(
   }
   sessionId = undefined;
   // Let Chromium flush the persistent profile. Closing may end the pipe before a reply.
-  await write("Browser.close");
+  await write(++id, "Browser.close");
   // Drain the pipe through EOF so the child process can finish closing its stdio.
   while (!(await incoming.next()).done) {}
   return result;

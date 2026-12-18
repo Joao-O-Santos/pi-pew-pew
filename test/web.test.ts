@@ -30,8 +30,7 @@ function fakeChromium() {
   };
 }
 
-test("URL validation preserves local PDF fragments only for screenshots", () => {
-  assert.equal(parseWebUrl("https://example.test/a#fragment").hash, "");
+test("URL validation accepts local PDF URLs only when files are allowed", () => {
   assert.throws(() => parseWebUrl("file:///etc/passwd"), /HTTP or HTTPS/);
   assert.equal(parseWebUrl("file:///tmp/document.pdf#page=2", { allowFile: true }).hash, "#page=2");
 });
@@ -309,7 +308,7 @@ test("render goes straight to Chromium and converts its DOM", async () => {
     screenshot: async (): Promise<ChromiumResult> => ({ screenshot: Buffer.from("png") }),
   };
   const result = await new WebService(cache, chromium).execute(
-    "https://example.test/app",
+    "https://example.test/app#fragment",
     "render",
   );
   assert.equal(cacheCalls, 0);
@@ -319,7 +318,8 @@ test("render goes straight to Chromium and converts its DOM", async () => {
   assert.match(text(result), /Rendered/);
 });
 
-test("remote screenshots pass the default and bounded overrides to Chromium", async () => {
+test("remote screenshots pass fragments and bounded waits to Chromium", async () => {
+  const url = "https://example.test/document.pdf#page=2";
   const waits: number[] = [];
   const chromium = {
     render: async (): Promise<ChromiumResult> => ({ dom: "" }),
@@ -328,16 +328,16 @@ test("remote screenshots pass the default and bounded overrides to Chromium", as
       _signal: AbortSignal,
       wait: number,
     ): Promise<ChromiumResult> => {
-      assert.equal(url, "https://example.test/visual");
+      assert.equal(url, "https://example.test/document.pdf#page=2");
       waits.push(wait);
       return { screenshot: Buffer.from("png") };
     },
   };
   const service = new WebService(cachedPage(), chromium);
-  const url = "https://example.test/visual";
   for (const wait of [undefined, 0, LIMITS.screenshotMaxWaitMs]) {
     const result = await service.execute(url, "screenshot", undefined, wait);
     assert.equal(result.details.source, "chromium");
+    assert.equal(result.details.requestedUrl, url);
     assert.deepEqual(result.details.capture, SCREENSHOT_VIEWPORT);
     assert.equal(result.content[1]?.type, "image");
   }

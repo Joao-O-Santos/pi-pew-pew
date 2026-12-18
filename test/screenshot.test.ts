@@ -101,12 +101,22 @@ fs.createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
     60,
   );
   assert.deepEqual(result.screenshot, Buffer.from("x"));
-  for (const scenario of ["replace-before-reply", "replace-before-load", "replace-during-wait"]) {
+  for (const scenario of ["replace-before-reply", "replace-before-load"]) {
     await assert.rejects(
       browser.screenshot(`https://example.test/${scenario}`, AbortSignal.timeout(5_000), 150),
       /new top-level navigation/,
     );
   }
+
+  // The navigation error must win even when the wait would outlast the deadline.
+  await assert.rejects(
+    browser.screenshot(
+      "https://example.test/replace-during-wait",
+      AbortSignal.timeout(5_000),
+      20_000,
+    ),
+    /new top-level navigation/,
+  );
 
   const alias = join(directory, "alias");
   await symlink(profile, alias);
