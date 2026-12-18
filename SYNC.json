@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "confirmedAt": "2026-12-18T17:54:19Z",
+  "confirmedAt": "2026-12-18T18:53:14Z",
   "artifacts": [
     {
       "path": "PROJECT.md",
@@ -11,7 +11,7 @@
     },
     {
       "path": "README.md",
-      "fingerprint": "sha256:3cdec871ede8588ed6c542a25a7e740b4a987aace0f0c15d4b0194cada5bee6f",
+      "fingerprint": "sha256:8846176b1e6773417407cea68d78b07dadcc1669e45479378ff133ee6c2843ed",
       "status": "current",
       "role": "documentation",
       "dependsOn": [
@@ -25,7 +25,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "fingerprint": "sha256:592216a42e17280c3a79e34eedbdf7b0dfb1dbb9ecda5577bddd41bcb7240506",
+      "fingerprint": "sha256:75cd4b2eff6ccfcc6899d51e22d8ff629114ae613ce11af6dd7efd3257fb52a8",
       "status": "current",
       "role": "documentation",
       "dependsOn": ["package.json", "src/devtools.ts", "src/index.ts", "src/service.ts"]
@@ -58,13 +58,13 @@
     },
     {
       "path": "package.json",
-      "fingerprint": "sha256:a0d74e8a22a83e6dd295dee89a7679a8b4352f7687f80aa39a4bd31ae2f56559",
+      "fingerprint": "sha256:ef7229a753484db8514498848434907e330fe830f1befb0a2fb04e6602e6f3ac",
       "status": "current",
       "role": "package-boundary"
     },
     {
       "path": "package-lock.json",
-      "fingerprint": "sha256:49a86b770fa5f33589a28aa672c8117678166be25289de25fbce0d56f1c30027",
+      "fingerprint": "sha256:2d6bc31ff1dc0443f01109e85597457cb3ed13291da0aafa177d046311da3a93",
       "status": "current",
       "role": "package-lock",
       "dependsOn": ["package.json"]

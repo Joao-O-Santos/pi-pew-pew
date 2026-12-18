@@ -1,6 +1,6 @@
 {
   "name": "pi-pew-pew",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Cache-only web retrieval and persistent Chromium inspection for Pi",
   "type": "module",
   "license": "MIT",

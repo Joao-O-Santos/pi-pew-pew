@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1
+
+- Clarify model-facing guidance on Exa URL privacy, bounded render
+  output, and viewport-only screenshots.
+
 ## 0.6.0
 
 - Screenshots now wait for page load and then pause for 5 seconds by
