@@ -16,6 +16,9 @@
   navigation's load, then waits 5 seconds by default. `wait_ms` can
   override the extra delay with an integer from 0 to 20,000. The
   30-second budget includes launch, load, the delay, and capture.
+- Both browser modes deny downloads over the private pipe before
+  navigation. A new top-level document navigation during inspection
+  fails explicitly; ordinary HTTP redirects are followed.
 
 ## Boundaries
 
@@ -36,6 +39,8 @@
 - Profile path: `PEW_PEW_CHROMIUM_PROFILE`, then
   `$XDG_CONFIG_HOME/pi/pi-pew-pew/chromium`, then
   `~/.config/pi/pi-pew-pew/chromium`.
+- Overlapping Chromium operations on the same profile in one Pi
+  process fail immediately instead of competing for the profile.
 - Chromium discovery: `PEW_PEW_CHROMIUM`, `chromium`,
   `chromium-browser`, then `google-chrome`. Pandoc discovery:
   `PEW_PEW_PANDOC`, then `pandoc`.

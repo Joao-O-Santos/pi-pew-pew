@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "confirmedAt": "2026-12-18T16:11:06Z",
+  "confirmedAt": "2026-12-18T17:30:33Z",
   "artifacts": [
     {
       "path": "PROJECT.md",
@@ -11,17 +11,23 @@
     },
     {
       "path": "README.md",
-      "fingerprint": "sha256:315812b69ce3684147cb3feed768eb639dcaab33f2ab8f6291331a17d7fdbea5",
+      "fingerprint": "sha256:4f70da59ff086d1227e935d14423774ce49ee52b874c685473a14fde35d5879d",
       "status": "current",
       "role": "documentation",
-      "dependsOn": ["package.json", "src/index.ts", "src/service.ts"]
+      "dependsOn": [
+        "package.json",
+        "src/chromium.ts",
+        "src/devtools.ts",
+        "src/index.ts",
+        "src/service.ts"
+      ]
     },
     {
       "path": "PLAN.md",
-      "fingerprint": "sha256:d2b890929528ea9a6e90aba0d40d3c5b88ec7b178a3413c0ea0350bcb5b346d8",
+      "fingerprint": "sha256:21516b0f706d22c737dc785ad907a1923bc2b5ec4a68dbedc340fb5f09210bcc",
       "status": "current",
       "role": "documentation",
-      "dependsOn": ["src/index.ts", "src/service.ts", "src/screenshot.ts"]
+      "dependsOn": ["src/chromium.ts", "src/devtools.ts", "src/index.ts", "src/service.ts"]
     },
     {
       "path": "LICENSE",
@@ -69,10 +75,10 @@
     },
     {
       "path": "src/chromium.ts",
-      "fingerprint": "sha256:1f464a1f4582ca57872bdb569c45c1aadb3688d7ccb3be16d4135583d8461591",
+      "fingerprint": "sha256:f556f894b5383f5bbe49fa03fd4bcba01db05d46bff7e2a722ae41c4f9bc7f8e",
       "status": "current",
       "role": "implementation",
-      "dependsOn": ["src/constants.ts", "src/process.ts", "src/screenshot.ts"]
+      "dependsOn": ["src/constants.ts", "src/devtools.ts", "src/process.ts"]
     },
     {
       "path": "src/constants.ts",
@@ -109,30 +115,30 @@
     },
     {
       "path": "src/process.ts",
-      "fingerprint": "sha256:1122f32c0a7c00534e154aef5c750dac3ebaf2a74ccafe65e6f82235b0fbed93",
+      "fingerprint": "sha256:66f30882ddc026b303d674f5a9b913d020abdfc3f2f7b38f3c28276599376a64",
       "status": "current",
       "role": "implementation"
     },
     {
-      "path": "src/screenshot.ts",
-      "fingerprint": "sha256:e77c15fcd3f9cd5d536adf39f77a44a4ca1264ca7961015090d391add5c781be",
+      "path": "src/devtools.ts",
+      "fingerprint": "sha256:8865fb1ea8613731ec5582abe11a40b96019c6c691499946395351006f37ca7f",
       "status": "current",
       "role": "implementation",
       "dependsOn": ["src/constants.ts"]
     },
     {
       "path": "src/service.ts",
-      "fingerprint": "sha256:662fee705af230cccc5da33ce47483d5a449518c9ed2453904e271075de5754e",
+      "fingerprint": "sha256:77d43eb5029ca902df2899d2df4ca4149d80c0e7b155d778edd34eb5c35dda84",
       "status": "current",
       "role": "implementation",
       "dependsOn": [
         "src/chromium.ts",
         "src/constants.ts",
         "src/convert.ts",
+        "src/devtools.ts",
         "src/exa.ts",
         "src/http.ts",
         "src/process.ts",
-        "src/screenshot.ts",
         "src/types.ts"
       ]
     },
@@ -158,31 +164,31 @@
     },
     {
       "path": "test/process.test.ts",
-      "fingerprint": "sha256:1a63d70b9e0c19f78da52a7bcbb27ffa8530b360664c1630297c64bbb5838994",
+      "fingerprint": "sha256:1d7b33cf3df1ef02e9ea95d459bc1440fc1f8a82d056168fd15db2db287b29a2",
       "status": "current",
       "role": "tests",
       "dependsOn": ["src/process.ts"]
     },
     {
       "path": "test/screenshot.test.ts",
-      "fingerprint": "sha256:225e333c0b832a9faea7d30cdfb0609832833146eb68dd26ee418b7ea11e5593",
+      "fingerprint": "sha256:820e065eda762e97dc0afc61c9540e72bb8aeef1f37d9af6fec3a88357d863c3",
       "status": "current",
       "role": "tests",
-      "dependsOn": ["src/chromium.ts", "src/process.ts", "src/screenshot.ts"]
+      "dependsOn": ["src/chromium.ts", "src/devtools.ts", "src/process.ts"]
     },
     {
       "path": "test/web.test.ts",
-      "fingerprint": "sha256:f77d33f236a243d2c3a49d43084d34a2823fc3f3080e1926f171d7b9dc609466",
+      "fingerprint": "sha256:d6b5c7b0641e3e1b1477461bc76bc14ab1c811821ffb78e72f3fbf8335c62512",
       "status": "current",
       "role": "tests",
       "dependsOn": [
         "src/chromium.ts",
         "src/constants.ts",
         "src/convert.ts",
+        "src/devtools.ts",
         "src/exa.ts",
         "src/http.ts",
         "src/process.ts",
-        "src/screenshot.ts",
         "src/service.ts"
       ]
     }

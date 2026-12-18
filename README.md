@@ -111,12 +111,14 @@ chromium --user-data-dir="$HOME/.config/pi/pi-pew-pew/chromium"
 
 Do not use this profile for unrelated personal services. Chromium
 normally locks a profile while it is open, so close the manual login
-window before using `render` or `screenshot`.
+window before using `render` or `screenshot`. A PEW-PEW process rejects
+an overlapping inspection of the same profile rather than queuing it.
 
 PEW-PEW does not perform an anonymous HTTP preflight before browser
 navigation. Chromium itself contacts the origin. Navigation may also
 update normal browser state such as cookies and cache, even though the
-tool exposes no interactive actions.
+tool exposes no interactive actions. Both browser modes deny downloads
+before navigating.
 
 ## Access and trust boundary
 
@@ -169,7 +171,9 @@ so the viewer and other delayed content have time to render. Set
 `wait_ms` to an integer from `0` to `20000` to override this delay. `0`
 still waits for page load but skips the extra delay. The delay counts
 toward the 30-second Chromium timeout. Do not pass `wait_ms` with
-`render` or `fetch`.
+`render` or `fetch`. Ordinary HTTP redirects are followed, but if the
+page starts a new top-level document navigation during inspection,
+PEW-PEW reports an error instead of returning the wrong page.
 
 HTML conversion discovers Pandoc in this order:
 

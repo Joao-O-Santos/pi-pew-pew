@@ -10,7 +10,7 @@ import { absolutizeHtmlLinks, htmlToMarkdown, pandocCandidates } from "../src/co
 import { EXA_CONTENTS_URL, ExaCache } from "../src/exa.js";
 import { parseWebUrl } from "../src/http.js";
 import { executableWorks } from "../src/process.js";
-import { SCREENSHOT_VIEWPORT } from "../src/screenshot.js";
+import { SCREENSHOT_VIEWPORT } from "../src/devtools.js";
 import { WebService } from "../src/service.js";
 
 function text(result: { content: Array<{ type: string; text?: string }> }): string {

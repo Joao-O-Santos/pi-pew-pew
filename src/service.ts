@@ -3,10 +3,10 @@ import { fileURLToPath } from "node:url";
 import { Chromium } from "./chromium.js";
 import { LIMITS } from "./constants.js";
 import { htmlToMarkdown, limitText, pandocCandidates } from "./convert.js";
+import { SCREENSHOT_VIEWPORT } from "./devtools.js";
 import { ExaCache } from "./exa.js";
 import { parseWebUrl } from "./http.js";
 import { controlledSignal, executableWorks } from "./process.js";
-import { SCREENSHOT_VIEWPORT } from "./screenshot.js";
 import { type WebDetails, WebFailureError, type WebMode, type WebResult } from "./types.js";
 
 function boundedText(details: WebDetails, text: string): string {

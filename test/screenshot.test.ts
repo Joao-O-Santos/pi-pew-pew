@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { access, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { Chromium } from "../src/chromium.js";
 
 // Stand in for Chromium on its actual fd 3/4 transport to exercise navigation and cleanup.
-test("screenshot waits for the requested load and can be cancelled during the delay", async (t) => {
+test("Chromium denies downloads, waits for the requested load, and rejects redirects and overlap", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "pi-pew-pew-chromium-test-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const executable = join(directory, "fake-chromium");
@@ -25,6 +25,9 @@ assert.ok(args.includes(${JSON.stringify(`--user-data-dir=${profile}`)}));
 assert.ok(!args.some(arg => arg.startsWith('--remote-debugging-port')));
 const send = message => fs.writeSync(4, JSON.stringify(message) + '\\0');
 let loadedAt;
+let denied = false;
+let loader = 'blank';
+let scenario;
 let data = '';
 fs.createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
   const messages = (data + chunk).split('\\0');
@@ -32,23 +35,51 @@ fs.createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
   for (const raw of messages) {
     const { id, method, params, sessionId } = JSON.parse(raw);
     const reply = (result = {}) => send({ id, sessionId, result });
-    const loaded = loaderId => send({ sessionId, method: 'Page.lifecycleEvent', params: { name: 'load', loaderId } });
+    const event = (method, params) => send({ sessionId, method, params });
+    const loaded = loaderId => event('Page.lifecycleEvent', { frameId: 'main', name: 'load', loaderId });
+    const started = (loaderId, frameId = 'main') => event('Page.frameStartedNavigating', { frameId, loaderId });
     switch (method) {
-      case 'Target.createTarget': reply({ targetId: 'target' }); break;
+      case 'Browser.setDownloadBehavior':
+        assert.equal(sessionId, undefined);
+        assert.equal(params.behavior, 'deny');
+        denied = true;
+        reply();
+        break;
+      case 'Target.createTarget':
+        assert.ok(denied, 'downloads must be denied before creating a page');
+        reply({ targetId: 'target' });
+        break;
       case 'Target.attachToTarget': reply({ sessionId: 'session' }); break;
+      case 'Page.getFrameTree': reply({ frameTree: { frame: { id: 'main', loaderId: loader } } }); break;
       case 'Page.navigate':
+        scenario = new URL(params.url).pathname;
         loaded('blank');
-        reply({ loaderId: 'requested' });
+        loader = 'requested';
+        started(loader);
+        if (scenario === '/replace-before-reply') started('replacement');
+        reply({ loaderId: loader });
+        if (scenario === '/replace-before-load') {
+          started('replacement');
+          break; // The requested loader will never complete.
+        }
         setTimeout(() => {
           loadedAt = performance.now();
-          loaded('requested');
-          if (params.url.endsWith('/cancel')) fs.writeFileSync(${JSON.stringify(marker)}, '');
+          loaded(loader);
+          started('child', 'subframe');
+          if (scenario === '/cancel') fs.writeFileSync(${JSON.stringify(marker)}, '');
+          if (scenario === '/replace-during-wait') setTimeout(() => started('replacement'), 10);
         }, 60);
         break;
       case 'Page.captureScreenshot':
+        assert.equal(scenario, '/visual');
         assert.ok(performance.now() - loadedAt >= 45, 'capture must wait after requested load');
         reply({ data: 'eA==' });
         break;
+      case 'DOM.getDocument':
+        assert.ok(loadedAt, 'DOM read must wait for the requested load');
+        reply({ root: { nodeId: 1 } });
+        break;
+      case 'DOM.getOuterHTML': reply({ outerHTML: '<p>Synthetic</p>' }); break;
       case 'Browser.close': reply(); process.exit(0);
       default: reply();
     }
@@ -70,8 +101,16 @@ fs.createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
     60,
   );
   assert.deepEqual(result.screenshot, Buffer.from("x"));
-  await access(profile);
+  for (const scenario of ["replace-before-reply", "replace-before-load", "replace-during-wait"]) {
+    await assert.rejects(
+      browser.screenshot(`https://example.test/${scenario}`, AbortSignal.timeout(5_000), 150),
+      /new top-level navigation/,
+    );
+  }
 
+  const alias = join(directory, "alias");
+  await symlink(profile, alias);
+  const sameProfile = new Chromium(alias);
   const deadline = AbortSignal.timeout(5_000);
   const controller = new AbortController();
   const pending = browser.screenshot(
@@ -79,7 +118,7 @@ fs.createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
     AbortSignal.any([controller.signal, deadline]),
     20_000,
   );
-  const abortAfterLoad = async () => {
+  const cancelAfterLoad = async () => {
     while (
       !(await access(marker).then(
         () => true,
@@ -88,7 +127,20 @@ fs.createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
     ) {
       await delay(10, undefined, { signal: deadline });
     }
-    controller.abort(new Error("cancelled"));
+    try {
+      await assert.rejects(
+        sameProfile.render("https://example.test/busy", deadline),
+        /another inspection is using the Chromium profile/,
+      );
+    } finally {
+      controller.abort(new Error("cancelled"));
+    }
   };
-  await Promise.all([assert.rejects(pending, /cancelled/), abortAfterLoad()]);
+  await Promise.all([assert.rejects(pending, /cancelled/), cancelAfterLoad()]);
+  assert.deepEqual(
+    await sameProfile.render("https://example.test/dom", AbortSignal.timeout(5_000)),
+    {
+      dom: "<p>Synthetic</p>",
+    },
+  );
 });

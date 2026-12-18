@@ -76,6 +76,9 @@ export function runProcess(
     const stop = (error: Error) => {
       if (!failure) failure = error;
       if (!child.killed) child.kill("SIGTERM");
+      // Descendants can hold these descriptors open even after the child exits.
+      child.stdout?.destroy();
+      child.stderr?.destroy();
       input?.destroy();
       output?.destroy();
       if (!killTimer) {

@@ -8,7 +8,12 @@ interface Message {
   id?: number;
   sessionId?: string;
   method?: string;
-  params?: { name?: string; loaderId?: string };
+  params?: {
+    name?: string;
+    frameId?: string;
+    loaderId?: string;
+    frame?: { id: string; loaderId: string };
+  };
   result?: unknown;
   error?: { message: string };
 }
@@ -35,28 +40,41 @@ async function* messages(output: Duplex): AsyncGenerator<Message> {
   }
 }
 
-export async function captureScreenshot(
+export async function inspectPage(
   input: Duplex,
   output: Duplex,
   signal: AbortSignal,
   url: string,
-  waitMs: number,
-): Promise<Buffer> {
+  waitMs?: number,
+) {
   const incoming = messages(output);
   let id = 0;
   let sessionId: string | undefined;
+  let mainFrame: string | undefined;
+  let requestedLoader: string | undefined;
   const loaded = new Set<string>();
+  const started = new Set<string>();
+  const checkNavigation = (loader: string) => {
+    if (loader !== requestedLoader) {
+      throw new Error(
+        "PEW-PEW: the Chromium page started a new top-level navigation during inspection",
+      );
+    }
+  };
   const next = async () => {
     signal.throwIfAborted();
     const { value, done } = await incoming.next();
-    if (done) throw new Error("PEW-PEW: Chromium closed its screenshot pipe");
-    if (
-      value.sessionId === sessionId &&
-      value.method === "Page.lifecycleEvent" &&
-      value.params?.name === "load" &&
-      value.params.loaderId
-    ) {
-      loaded.add(value.params.loaderId);
+    if (done) throw new Error("PEW-PEW: Chromium closed its inspection pipe");
+    if (value.sessionId !== sessionId) return value;
+    const { method, params } = value;
+    const frame = method === "Page.frameNavigated" ? params?.frame?.id : params?.frameId;
+    const loader = method === "Page.frameNavigated" ? params?.frame?.loaderId : params?.loaderId;
+    if (frame !== mainFrame || !loader) return value;
+    if (method === "Page.frameStartedNavigating" || method === "Page.frameNavigated") {
+      if (requestedLoader) checkNavigation(loader);
+      else started.add(loader); // A navigation event can precede the Page.navigate reply.
+    } else if (method === "Page.lifecycleEvent" && params?.name === "load") {
+      loaded.add(loader);
     }
     return value;
   };
@@ -78,6 +96,7 @@ export async function captureScreenshot(
     }
   };
 
+  await send("Browser.setDownloadBehavior", { behavior: "deny" });
   const { targetId } = await send<{ targetId: string }>("Target.createTarget", {
     url: "about:blank",
   });
@@ -85,34 +104,59 @@ export async function captureScreenshot(
     targetId,
     flatten: true,
   }));
-  const { width, height } = SCREENSHOT_VIEWPORT;
-  await send("Emulation.setDeviceMetricsOverride", {
-    width,
-    height,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
+  if (waitMs !== undefined) {
+    const { width, height } = SCREENSHOT_VIEWPORT;
+    await send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+  }
   await send("Page.enable");
   await send("Page.setLifecycleEventsEnabled", { enabled: true });
+  const frameTree = () =>
+    send<{ frameTree: { frame: { id: string; loaderId: string } } }>("Page.getFrameTree");
+  mainFrame = (await frameTree()).frameTree.frame.id;
   const navigation = await send<{ loaderId?: string; errorText?: string; isDownload?: boolean }>(
     "Page.navigate",
     { url },
   );
   if (!navigation.loaderId || navigation.errorText || navigation.isDownload) {
-    throw new Error("PEW-PEW: Chromium could not load the screenshot URL");
+    throw new Error("PEW-PEW: Chromium could not load the inspection URL");
   }
+  requestedLoader = navigation.loaderId;
+  for (const loader of started) checkNavigation(loader);
   // In particular, about:blank's initial load is not the load we are waiting for.
-  while (!loaded.has(navigation.loaderId)) await next();
-  if (waitMs > 0) await delay(waitMs, undefined, { signal });
-  const { data } = await send<{ data: string }>("Page.captureScreenshot", { format: "png" });
-  const screenshot = Buffer.from(data, "base64");
-  if (screenshot.length === 0 || screenshot.length > LIMITS.screenshotBytes) {
-    throw new Error("PEW-PEW: Chromium produced an invalid or oversized screenshot");
+  while (!loaded.has(requestedLoader)) await next();
+
+  let result: { dom: string } | { screenshot: Buffer };
+  if (waitMs === undefined) {
+    const { root } = await send<{ root: { nodeId: number } }>("DOM.getDocument", { depth: 0 });
+    const { outerHTML } = await send<{ outerHTML: string }>("DOM.getOuterHTML", {
+      nodeId: root.nodeId,
+    });
+    if (Buffer.byteLength(outerHTML) > LIMITS.chromiumBytes) {
+      throw new Error("PEW-PEW: Chromium produced an oversized DOM");
+    }
+    result = { dom: outerHTML };
+  } else {
+    if (waitMs > 0) {
+      await delay(waitMs, undefined, { signal });
+      // Consume queued navigation events and check the document before requesting pixels.
+      checkNavigation((await frameTree()).frameTree.frame.loaderId);
+    }
+    const { data } = await send<{ data: string }>("Page.captureScreenshot", { format: "png" });
+    const screenshot = Buffer.from(data, "base64");
+    if (screenshot.length === 0 || screenshot.length > LIMITS.screenshotBytes) {
+      throw new Error("PEW-PEW: Chromium produced an invalid or oversized screenshot");
+    }
+    result = { screenshot };
   }
   sessionId = undefined;
   // Let Chromium flush the persistent profile. Closing may end the pipe before a reply.
   await write("Browser.close");
   // Drain the pipe through EOF so the child process can finish closing its stdio.
   while (!(await incoming.next()).done) {}
-  return screenshot;
+  return result;
 }
