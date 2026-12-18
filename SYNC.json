@@ -1,26 +1,34 @@
 {
   "version": 2,
-  "confirmedAt": "2026-12-18T17:30:33Z",
+  "confirmedAt": "2026-12-18T17:48:03Z",
   "artifacts": [
     {
       "path": "PROJECT.md",
-      "fingerprint": "sha256:e32790dd3476ee3a7a67b14e648583d980da132e2d10a00080a6a7077593916f",
+      "fingerprint": "sha256:6b19519c582d49be68d39824c4000302f28bf57371acb84cbb9abdc2a07fa49f",
       "status": "current",
       "role": "project-state",
       "dependsOn": ["README.md", "package.json"]
     },
     {
       "path": "README.md",
-      "fingerprint": "sha256:4f70da59ff086d1227e935d14423774ce49ee52b874c685473a14fde35d5879d",
+      "fingerprint": "sha256:815b94edb675d98456dca592b37ba29f971f1e18ad029e357093d718523ce184",
       "status": "current",
       "role": "documentation",
       "dependsOn": [
+        "CHANGELOG.md",
         "package.json",
         "src/chromium.ts",
         "src/devtools.ts",
         "src/index.ts",
         "src/service.ts"
       ]
+    },
+    {
+      "path": "CHANGELOG.md",
+      "fingerprint": "sha256:592216a42e17280c3a79e34eedbdf7b0dfb1dbb9ecda5577bddd41bcb7240506",
+      "status": "current",
+      "role": "documentation",
+      "dependsOn": ["package.json", "src/devtools.ts", "src/index.ts", "src/service.ts"]
     },
     {
       "path": "PLAN.md",
@@ -50,13 +58,13 @@
     },
     {
       "path": "package.json",
-      "fingerprint": "sha256:c81232d284de77866f8786c2f881c3eab4a49112f5cd60b2be22751aca63666e",
+      "fingerprint": "sha256:a0d74e8a22a83e6dd295dee89a7679a8b4352f7687f80aa39a4bd31ae2f56559",
       "status": "current",
       "role": "package-boundary"
     },
     {
       "path": "package-lock.json",
-      "fingerprint": "sha256:3dbaec0544077a9ad6e0951892df59f9304b950fcb5bda4ad4d4d496efd4d2d2",
+      "fingerprint": "sha256:49a86b770fa5f33589a28aa672c8117678166be25289de25fbce0d56f1c30027",
       "status": "current",
       "role": "package-lock",
       "dependsOn": ["package.json"]
@@ -102,7 +110,7 @@
     },
     {
       "path": "src/http.ts",
-      "fingerprint": "sha256:28195ecc7825ab4d1ce95f78030721dcec4985c4f656812bdcb060041f4a43cd",
+      "fingerprint": "sha256:1cbd12281a9f7a042d43e58dd768002929c09c983ebc17c286ccac7aa1e6940d",
       "status": "current",
       "role": "implementation"
     },
@@ -121,14 +129,14 @@
     },
     {
       "path": "src/devtools.ts",
-      "fingerprint": "sha256:8865fb1ea8613731ec5582abe11a40b96019c6c691499946395351006f37ca7f",
+      "fingerprint": "sha256:8ea763ec489093a11a421da9bfc320ddee8c044a5b655f16925cea69b9c7bcad",
       "status": "current",
       "role": "implementation",
       "dependsOn": ["src/constants.ts"]
     },
     {
       "path": "src/service.ts",
-      "fingerprint": "sha256:77d43eb5029ca902df2899d2df4ca4149d80c0e7b155d778edd34eb5c35dda84",
+      "fingerprint": "sha256:c216f78c1da9e96ba2b98f907e459601b9e35371c5343b13fb65b3b96511cb7d",
       "status": "current",
       "role": "implementation",
       "dependsOn": [
@@ -171,14 +179,14 @@
     },
     {
       "path": "test/screenshot.test.ts",
-      "fingerprint": "sha256:820e065eda762e97dc0afc61c9540e72bb8aeef1f37d9af6fec3a88357d863c3",
+      "fingerprint": "sha256:1652c09f6006947e9f716ae60ed77145ed21c4fe5f225c6add799dee0dd7febf",
       "status": "current",
       "role": "tests",
       "dependsOn": ["src/chromium.ts", "src/devtools.ts", "src/process.ts"]
     },
     {
       "path": "test/web.test.ts",
-      "fingerprint": "sha256:d6b5c7b0641e3e1b1477461bc76bc14ab1c811821ffb78e72f3fbf8335c62512",
+      "fingerprint": "sha256:dd44aa4ef06d541aee5b41a5a28d860234675cfbf419c77e44dddbe76fd713d4",
       "status": "current",
       "role": "tests",
       "dependsOn": [

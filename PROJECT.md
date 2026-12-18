@@ -48,6 +48,7 @@ checked. TypeBox remains a host-provided peer dependency at runtime.
 
 ## Immediate next step
 
-Monitor the 0.5.3 installation and preserve the three-mode boundary.
-Use `pi-chrome-use` for interactive browser work and a separate research
+Release 0.6.0 with the configurable screenshot wait and verify the npm
+package against the signed tag. Preserve the three-mode boundary: use
+`pi-chrome-use` for interactive browser work and a separate research
 tool to discover URLs.
