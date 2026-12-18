@@ -48,8 +48,11 @@ test("Exa fetch is cache-only, bounded, authenticated, and never targets the req
     );
   };
   const cache = new ExaCache(fetch as typeof globalThis.fetch, "test-key");
-  const page = await cache.get("https://example.test/article", new AbortController().signal);
-  assert.equal(page.text, "body");
+  const result = await new WebService(cache, fakeChromium()).execute(
+    "https://example.test/article?token=synthetic#section",
+    "fetch",
+  );
+  assert.equal(result.details.outcome, "ok");
   assert.equal(calls.length, 1);
   const [call] = calls;
   assert.ok(call);
@@ -58,7 +61,7 @@ test("Exa fetch is cache-only, bounded, authenticated, and never targets the req
   assert.equal(new Headers(call.init?.headers).get("authorization"), "Bearer test-key");
   assert.equal(new Headers(call.init?.headers).get("x-api-key"), null);
   const body = JSON.parse(String(call.init?.body));
-  assert.deepEqual(body.urls, ["https://example.test/article"]);
+  assert.deepEqual(body.urls, ["https://example.test/article?token=synthetic"]);
   assert.equal(body.maxAgeHours, -1);
   assert.equal(body.text.maxCharacters, LIMITS.exaTextCharacters);
 });

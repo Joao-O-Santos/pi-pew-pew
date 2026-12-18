@@ -11,7 +11,7 @@
     },
     {
       "path": "README.md",
-      "fingerprint": "sha256:815b94edb675d98456dca592b37ba29f971f1e18ad029e357093d718523ce184",
+      "fingerprint": "sha256:3cdec871ede8588ed6c542a25a7e740b4a987aace0f0c15d4b0194cada5bee6f",
       "status": "current",
       "role": "documentation",
       "dependsOn": [
@@ -116,7 +116,7 @@
     },
     {
       "path": "src/index.ts",
-      "fingerprint": "sha256:4ad13cd1c11894f4c6ca8fe4f06cfd9e86cfda65729a4b9d001ce0f9b18e01c8",
+      "fingerprint": "sha256:1ff43e94c95680d189e9a3b8a2e61327bdce42aec5a492fc2af7ae9d0bd10b4a",
       "status": "current",
       "role": "extension-entrypoint",
       "dependsOn": ["src/constants.ts", "src/service.ts", "src/types.ts"]
@@ -165,7 +165,7 @@
     },
     {
       "path": "test/extension.test.ts",
-      "fingerprint": "sha256:a075738d89e28aeb911cfa7a209eee03da289cd3074aa6def57a35f7a752b2f7",
+      "fingerprint": "sha256:da06fccae76b741cdfade54bd45792d2e1f24b3bccb7109719b10df42a3ab307",
       "status": "current",
       "role": "tests",
       "dependsOn": ["src/index.ts"]
@@ -186,7 +186,7 @@
     },
     {
       "path": "test/web.test.ts",
-      "fingerprint": "sha256:dd44aa4ef06d541aee5b41a5a28d860234675cfbf419c77e44dddbe76fd713d4",
+      "fingerprint": "sha256:f76d4b5a2d77f50ee6de6fd3a5ed4ac5977fad249ff61b214107332192b41375",
       "status": "current",
       "role": "tests",
       "dependsOn": [

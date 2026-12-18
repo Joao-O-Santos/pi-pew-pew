@@ -70,17 +70,18 @@ Choose the mode that matches the task:
 | Mode | Use when | Accepted URLs | Contact and output |
 |------------------|------------------|------------------|------------------|
 | `fetch` (default) | cached text could answer the request | HTTP(S) | contacts Exa only; returns cached text |
-| `render` | origin, session-dependent, or JavaScript-rendered text is required | HTTP(S) | opens the origin in Chromium; returns Markdown or bounded HTML |
-| `screenshot` | visual interpretation requires pixels, or a local document must be viewed | HTTP(S), `file://` | opens the resource in Chromium; waits after load and returns a 1280x900 viewport PNG |
+| `render` | origin, session-dependent, or JavaScript-rendered text is required | HTTP(S) | opens the origin in Chromium; returns Markdown or fallback HTML, subject to text limits |
+| `screenshot` | visual interpretation requires pixels, or a local document must be viewed | HTTP(S), `file://` | opens the resource in Chromium; waits after load and returns a 1280x900 viewport PNG, not a full-page capture |
 
 Go directly to `render` or `screenshot` when cached text cannot satisfy
 the stated requirement. PEW-PEW never changes modes automatically. A
 confirmed Exa cache miss suggests `render`; configuration and provider
 failures do not imply that a cached copy is unavailable.
 
-`fetch` sends one Exa Contents API request with `maxAgeHours: -1`, which
-Exa documents as cache-only. PEW-PEW does not ask Exa to live-crawl the
-requested origin and does not retry automatically.
+`fetch` sends the requested URL, including its query but excluding its
+fragment, to Exa in one Contents API request with `maxAgeHours: -1`,
+which Exa documents as cache-only. PEW-PEW does not ask Exa to
+live-crawl the requested origin and does not retry automatically.
 
 ## Chromium profile
 

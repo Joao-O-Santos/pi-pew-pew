@@ -20,6 +20,10 @@ test("web schema preserves string enums and advertises the screenshot wait", () 
   assert.equal(json.properties.mode.type, "string");
   assert.deepEqual(json.properties.mode.enum, ["fetch", "render", "screenshot"]);
   assert.equal(json.properties.mode.default, "fetch");
+  const description = json.properties.mode.description;
+  assert.match(description, /requested URL including its query to Exa/);
+  assert.match(description, /Markdown or fallback HTML, truncated to output limits/);
+  assert.match(description, /only a 1280x900 viewport, not the full page/);
   const input = { url: "https://example.test" };
   assert.equal(Value.Check(schema, input), true);
   for (const mode of ["fetch", "render", "screenshot"]) {

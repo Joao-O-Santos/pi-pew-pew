@@ -14,7 +14,7 @@ const WebParameters = Type.Object({
       type: "string",
       default: "fetch",
       description:
-        "fetch reads only Exa's cache and does not contact the requested origin; render opens an HTTP(S) origin in Chromium and returns text; screenshot captures pixels and is the only mode that accepts file:// URLs",
+        "fetch sends the requested URL including its query to Exa for cached text, without contacting the origin; render returns Markdown or fallback HTML, truncated to output limits; screenshot captures only a 1280x900 viewport, not the full page, and alone accepts file:// URLs",
     }),
   ),
   wait_ms: Type.Optional(
@@ -47,12 +47,12 @@ export default function pewPew(pi: ExtensionAPI) {
     name: "web",
     label: "web",
     description:
-      "Inspect a known URL with one explicit mode. fetch reads Exa's cache without contacting the requested origin. render opens an HTTP(S) origin in a dedicated persistent Chromium profile and returns its DOM as text. screenshot captures pixels from that browser or a local file. The tool does not search, click, type, submit, run arbitrary JavaScript, or crawl.",
+      "Inspect a known URL using Exa's cache or a dedicated persistent Chromium profile. The tool does not search, click, type, submit, run arbitrary JavaScript, or crawl.",
     promptSnippet: "Inspect known URLs via Exa cache or a human-managed Chromium profile",
     promptGuidelines: [
-      "Use mode=fetch by default when cached text could answer the request. It contacts only Exa and does not ask Exa to live-crawl the requested origin.",
+      "Use mode=fetch by default when cached text could answer the request; it does not ask Exa to live-crawl the origin.",
       "Go directly to mode=render when the task requires origin content, a human-established session, or JavaScript-rendered text.",
-      "Go directly to mode=screenshot only when visual interpretation requires pixels; it is also the only mode that accepts file:// URLs.",
+      "Go directly to mode=screenshot when visual interpretation requires pixels or a local file must be viewed.",
       `Screenshots wait ${LIMITS.screenshotDefaultWaitMs} ms after page load by default to let content such as Chromium's PDF viewer render. Only set wait_ms for screenshots: 0 skips the extra wait, and up to ${LIMITS.screenshotMaxWaitMs} ms is supported within the 30-second Chromium timeout.`,
       "Render and screenshot use one dedicated persistent Chromium profile managed by the human. The tool does not sign in, handle credentials, or perform interactive browser actions.",
       "Chromium modes contact the origin and may update normal browser state. Do not use them to defeat access controls or retry rate limits.",
