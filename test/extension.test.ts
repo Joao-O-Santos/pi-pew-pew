@@ -5,11 +5,13 @@ import type { TSchema } from "typebox";
 import { Value } from "typebox/value";
 import extension from "../src/index.js";
 
-test("web schema preserves string enums and optional mode", () => {
+test("web schema preserves string enums and advertises the screenshot wait", () => {
   let schema: TSchema | undefined;
+  let guidelines: string[] | undefined;
   extension({
-    registerTool(definition: { parameters: TSchema }) {
+    registerTool(definition: { parameters: TSchema; promptGuidelines: string[] }) {
       schema = definition.parameters;
+      guidelines = definition.promptGuidelines;
     },
   } as ExtensionAPI);
   assert.ok(schema);
@@ -25,5 +27,13 @@ test("web schema preserves string enums and optional mode", () => {
   }
   for (const mode of ["invalid", 1, null]) {
     assert.equal(Value.Check(schema, { ...input, mode }), false);
+  }
+  assert.match(json.properties.wait_ms.description, /Screenshot only:.*5000.*0 for no extra wait/);
+  assert.match(guidelines?.join(" ") ?? "", /Only set wait_ms for screenshots/);
+  for (const wait_ms of [0, 20_000]) {
+    assert.equal(Value.Check(schema, { ...input, mode: "screenshot", wait_ms }), true);
+  }
+  for (const wait_ms of [-1, 0.1, 20_001, "1000", null]) {
+    assert.equal(Value.Check(schema, { ...input, mode: "screenshot", wait_ms }), false);
   }
 });

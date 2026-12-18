@@ -6,6 +6,8 @@ export const LIMITS = {
   fetchTimeoutMs: 15_000,
   pandocTimeoutMs: 10_000,
   chromiumTimeoutMs: 30_000,
+  screenshotDefaultWaitMs: 5_000,
+  screenshotMaxWaitMs: 20_000,
   chromiumBytes: 2 * 1024 * 1024,
   localFileBytes: 256 * 1024 * 1024,
   screenshotBytes: 10 * 1024 * 1024,

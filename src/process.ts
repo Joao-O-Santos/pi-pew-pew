@@ -1,4 +1,5 @@
-import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
+import { Duplex } from "node:stream";
 
 export interface ProcessOptions {
   signal?: AbortSignal;
@@ -7,6 +8,7 @@ export interface ProcessOptions {
   maxStderrBytes: number;
   stdin?: string | Uint8Array;
   cwd?: string;
+  pipe?: (input: Duplex, output: Duplex, signal: AbortSignal) => Promise<void>;
 }
 
 export interface ProcessResult {
@@ -50,12 +52,12 @@ export function runProcess(
   }
   return new Promise((resolve, reject) => {
     const operation = controlledSignal(options.signal, options.timeoutMs);
-    let child: ChildProcessWithoutNullStreams;
+    let child: ReturnType<typeof spawn>;
     try {
       child = spawn(command, [...args], {
         cwd: options.cwd,
         shell: false,
-        stdio: ["pipe", "pipe", "pipe"],
+        stdio: options.pipe ? ["pipe", "pipe", "pipe", "pipe", "pipe"] : "pipe",
       });
     } catch (error) {
       operation.dispose();
@@ -69,10 +71,13 @@ export function runProcess(
     let stderrBytes = 0;
     let failure: Error | undefined;
     let killTimer: NodeJS.Timeout | undefined;
+    const [, , , input, output] = child.stdio;
 
     const stop = (error: Error) => {
       if (!failure) failure = error;
       if (!child.killed) child.kill("SIGTERM");
+      input?.destroy();
+      output?.destroy();
       if (!killTimer) {
         killTimer = setTimeout(() => {
           if (child.exitCode === null) child.kill("SIGKILL");
@@ -88,7 +93,7 @@ export function runProcess(
     operation.signal.addEventListener("abort", onAbort, { once: true });
     if (operation.signal.aborted) onAbort();
 
-    child.stdout.on("data", (chunk: Buffer) => {
+    child.stdout?.on("data", (chunk: Buffer) => {
       stdoutBytes += chunk.length;
       if (stdoutBytes > options.maxStdoutBytes) {
         stop(new Error(`Process stdout exceeded ${options.maxStdoutBytes} bytes`));
@@ -96,7 +101,7 @@ export function runProcess(
       }
       stdout.push(chunk);
     });
-    child.stderr.on("data", (chunk: Buffer) => {
+    child.stderr?.on("data", (chunk: Buffer) => {
       stderrBytes += chunk.length;
       if (stderrBytes > options.maxStderrBytes) {
         stop(new Error(`Process stderr exceeded ${options.maxStderrBytes} bytes`));
@@ -107,17 +112,32 @@ export function runProcess(
     child.on("error", (error) => {
       failure ??= error;
     });
-    child.on("close", (code) => {
+    const exited = new AbortController();
+    const pipe = options.pipe;
+    const pipeWork =
+      pipe &&
+      (async () => {
+        if (!(input instanceof Duplex && output instanceof Duplex)) {
+          throw new Error("Process pipes unavailable");
+        }
+        input.on("error", () => undefined);
+        await pipe(input, output, AbortSignal.any([operation.signal, exited.signal]));
+      })().catch((error: Error) => {
+        if (exited.signal.aborted) failure ??= error;
+        else stop(error);
+      });
+    child.on("close", async (code) => {
+      exited.abort(new Error(`Process closed its pipes (exit code ${code})`));
       operation.signal.removeEventListener("abort", onAbort);
       operation.dispose();
       if (killTimer) clearTimeout(killTimer);
+      await pipeWork;
       if (failure) reject(failure);
       else resolve({ stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr), code });
     });
 
-    child.stdin.on("error", () => undefined);
-    if (options.stdin === undefined) child.stdin.end();
-    else child.stdin.end(options.stdin);
+    child.stdin?.on("error", () => undefined);
+    child.stdin?.end(options.stdin);
   });
 }
 

@@ -1,15 +1,14 @@
-import { mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { mkdir } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { LIMITS } from "./constants.js";
-import { executableWorks, runProcess } from "./process.js";
+import { executableWorks, type ProcessOptions, runProcess } from "./process.js";
+import { captureScreenshot } from "./screenshot.js";
 
 export interface ChromiumResult {
   dom?: string;
   screenshot?: Buffer;
 }
-
-export const SCREENSHOT_VIEWPORT = { width: 1280, height: 900, fullPage: false } as const;
 
 export function chromiumProfilePath(
   env: NodeJS.ProcessEnv = process.env,
@@ -23,10 +22,16 @@ export function chromiumProfilePath(
 
 export function chromiumArguments(
   args: string[],
-  url: string,
+  url: string | undefined,
   profile = chromiumProfilePath(),
 ): string[] {
-  return ["--headless=new", "--disable-gpu", `--user-data-dir=${profile}`, ...args, url];
+  return [
+    "--headless=new",
+    "--disable-gpu",
+    `--user-data-dir=${profile}`,
+    ...args,
+    ...(url ? [url] : []),
+  ];
 }
 
 export class Chromium {
@@ -65,11 +70,12 @@ export class Chromium {
   }
 
   private async run(
-    url: string,
+    url: string | undefined,
     signal: AbortSignal,
     action: string,
     args: string[],
     maxStdoutBytes: number,
+    pipe?: ProcessOptions["pipe"],
   ) {
     const executable = await this.executable(signal);
     await mkdir(this.profile, { recursive: true, mode: 0o700 });
@@ -78,6 +84,7 @@ export class Chromium {
       timeoutMs: LIMITS.chromiumTimeoutMs,
       maxStdoutBytes,
       maxStderrBytes: LIMITS.processStderrBytes,
+      pipe,
     });
     if (result.code !== 0)
       throw new Error(`PEW-PEW: Chromium failed to ${action} (exit code ${result.code})`);
@@ -95,28 +102,18 @@ export class Chromium {
     return { dom: result.stdout.toString("utf8") };
   }
 
-  async screenshot(url: string, signal: AbortSignal): Promise<ChromiumResult> {
-    const directory = await mkdtemp(join(tmpdir(), "pi-pew-pew-"));
-    const path = join(directory, "screenshot.png");
-    try {
-      await this.run(
-        url,
-        signal,
-        "take a screenshot",
-        [
-          "--hide-scrollbars",
-          `--window-size=${SCREENSHOT_VIEWPORT.width},${SCREENSHOT_VIEWPORT.height}`,
-          `--screenshot=${path}`,
-        ],
-        64 * 1024,
-      );
-      const metadata = await stat(path);
-      if (metadata.size === 0 || metadata.size > LIMITS.screenshotBytes) {
-        throw new Error("PEW-PEW: Chromium produced an invalid or oversized screenshot");
-      }
-      return { screenshot: await readFile(path) };
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
+  async screenshot(url: string, signal: AbortSignal, waitMs: number): Promise<ChromiumResult> {
+    let screenshot: Buffer | undefined;
+    await this.run(
+      undefined,
+      signal,
+      "take a screenshot",
+      ["--hide-scrollbars", "--no-startup-window", "--remote-debugging-pipe"],
+      64 * 1024,
+      async (input, output, signal) => {
+        screenshot = await captureScreenshot(input, output, signal, url, waitMs);
+      },
+    );
+    return { screenshot };
   }
 }

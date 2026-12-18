@@ -1,21 +1,16 @@
 import assert from "node:assert/strict";
-import { access, chmod, mkdtemp, readFile, rm, truncate, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
-import {
-  Chromium,
-  type ChromiumResult,
-  chromiumArguments,
-  chromiumProfilePath,
-  SCREENSHOT_VIEWPORT,
-} from "../src/chromium.js";
+import { type ChromiumResult, chromiumArguments, chromiumProfilePath } from "../src/chromium.js";
 import { LIMITS } from "../src/constants.js";
 import { absolutizeHtmlLinks, htmlToMarkdown, pandocCandidates } from "../src/convert.js";
 import { EXA_CONTENTS_URL, ExaCache } from "../src/exa.js";
 import { parseWebUrl } from "../src/http.js";
 import { executableWorks } from "../src/process.js";
+import { SCREENSHOT_VIEWPORT } from "../src/screenshot.js";
 import { WebService } from "../src/service.js";
 
 function text(result: { content: Array<{ type: string; text?: string }> }): string {
@@ -324,24 +319,38 @@ test("render goes straight to Chromium and converts its DOM", async () => {
   assert.match(text(result), /Rendered/);
 });
 
-test("remote screenshots go straight to Chromium", async () => {
-  let calls = 0;
+test("remote screenshots pass the default and bounded overrides to Chromium", async () => {
+  const waits: number[] = [];
   const chromium = {
     render: async (): Promise<ChromiumResult> => ({ dom: "" }),
-    screenshot: async (url: string): Promise<ChromiumResult> => {
-      calls += 1;
+    screenshot: async (
+      url: string,
+      _signal: AbortSignal,
+      wait: number,
+    ): Promise<ChromiumResult> => {
       assert.equal(url, "https://example.test/visual");
+      waits.push(wait);
       return { screenshot: Buffer.from("png") };
     },
   };
-  const result = await new WebService(cachedPage(), chromium).execute(
-    "https://example.test/visual",
-    "screenshot",
-  );
-  assert.equal(calls, 1);
-  assert.equal(result.details.source, "chromium");
-  assert.deepEqual(result.details.capture, SCREENSHOT_VIEWPORT);
-  assert.equal(result.content[1]?.type, "image");
+  const service = new WebService(cachedPage(), chromium);
+  const url = "https://example.test/visual";
+  for (const wait of [undefined, 0, LIMITS.screenshotMaxWaitMs]) {
+    const result = await service.execute(url, "screenshot", undefined, wait);
+    assert.equal(result.details.source, "chromium");
+    assert.deepEqual(result.details.capture, SCREENSHOT_VIEWPORT);
+    assert.equal(result.content[1]?.type, "image");
+  }
+  for (const wait of [-1, 0.1, LIMITS.screenshotMaxWaitMs + 1, NaN]) {
+    await assert.rejects(service.execute(url, "screenshot", undefined, wait), /wait_ms must be/);
+  }
+  for (const mode of ["render", "fetch"] as const) {
+    await assert.rejects(
+      service.execute(url, mode, undefined, 0),
+      /wait_ms is only for screenshots/,
+    );
+  }
+  assert.deepEqual(waits, [LIMITS.screenshotDefaultWaitMs, 0, LIMITS.screenshotMaxWaitMs]);
 });
 
 test("Chromium arguments always use the dedicated profile and never spoof user agent", () => {
@@ -363,40 +372,6 @@ test("Chromium profile path has one deterministic default with environment overr
     chromiumProfilePath({ PEW_PEW_CHROMIUM_PROFILE: "/custom/profile" }, "/home/test"),
     "/custom/profile",
   );
-});
-
-test("Chromium creates its profile and removes temporary screenshots", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "pi-pew-pew-chromium-test-"));
-  const executable = join(directory, "fake-chromium");
-  const profile = join(directory, "profile");
-  const record = join(directory, "screenshot-directory");
-  const original = process.env.PEW_PEW_CHROMIUM;
-  await writeFile(
-    executable,
-    `#!/bin/sh
-if [ "$1" = "--version" ]; then exit 0; fi
-for arg do
-  case "$arg" in --screenshot=*) screenshot="\${arg#--screenshot=}";; esac
-done
-printf x > "$screenshot"
-dirname "$screenshot" > "${record}"
-`,
-  );
-  await chmod(executable, 0o700);
-  process.env.PEW_PEW_CHROMIUM = executable;
-  try {
-    const result = await new Chromium(profile).screenshot(
-      "https://example.test/visual",
-      new AbortController().signal,
-    );
-    assert.deepEqual(result.screenshot, Buffer.from("x"));
-    await access(profile);
-    await assert.rejects(access((await readFile(record, "utf8")).trim()));
-  } finally {
-    if (original === undefined) delete process.env.PEW_PEW_CHROMIUM;
-    else process.env.PEW_PEW_CHROMIUM = original;
-    await rm(directory, { recursive: true, force: true });
-  }
 });
 
 test("Pandoc discovery prefers an explicit path and avoids duplicates", () => {
@@ -441,7 +416,12 @@ test("local file screenshots enforce type and size without using Exa", async () 
   const calls: string[] = [];
   const chromium = {
     render: async (): Promise<ChromiumResult> => ({ dom: "" }),
-    screenshot: async (url: string): Promise<ChromiumResult> => {
+    screenshot: async (
+      url: string,
+      _signal: AbortSignal,
+      wait: number,
+    ): Promise<ChromiumResult> => {
+      assert.equal(wait, 0);
       calls.push(url);
       return { screenshot: Buffer.from("png") };
     },
@@ -456,7 +436,7 @@ test("local file screenshots enforce type and size without using Exa", async () 
     const url = `${pathToFileURL(documentPath).href}#page=2`;
     await assert.rejects(service.execute(url, "fetch"), /HTTP or HTTPS/);
     await assert.rejects(service.execute(url, "render"), /HTTP or HTTPS/);
-    const result = await service.execute(url, "screenshot");
+    const result = await service.execute(url, "screenshot", undefined, 0);
     assert.equal(result.details.source, "local");
     assert.equal(result.content[1]?.type, "image");
     assert.deepEqual(calls, [url]);

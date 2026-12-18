@@ -1,11 +1,12 @@
 import { stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { Chromium, SCREENSHOT_VIEWPORT } from "./chromium.js";
+import { Chromium } from "./chromium.js";
 import { LIMITS } from "./constants.js";
 import { htmlToMarkdown, limitText, pandocCandidates } from "./convert.js";
 import { ExaCache } from "./exa.js";
 import { parseWebUrl } from "./http.js";
 import { controlledSignal, executableWorks } from "./process.js";
+import { SCREENSHOT_VIEWPORT } from "./screenshot.js";
 import { type WebDetails, WebFailureError, type WebMode, type WebResult } from "./types.js";
 
 function boundedText(details: WebDetails, text: string): string {
@@ -63,7 +64,17 @@ export class WebService {
     requestedUrl: string,
     mode: WebMode,
     parentSignal?: AbortSignal,
+    waitMs?: number,
   ): Promise<WebResult> {
+    if (waitMs !== undefined) {
+      if (mode !== "screenshot") throw new Error("PEW-PEW: wait_ms is only for screenshots");
+      if (!Number.isInteger(waitMs) || waitMs < 0 || waitMs > LIMITS.screenshotMaxWaitMs) {
+        throw new Error(
+          `PEW-PEW: wait_ms must be an integer from 0 to ${LIMITS.screenshotMaxWaitMs}`,
+        );
+      }
+    }
+    const screenshotWait = waitMs ?? LIMITS.screenshotDefaultWaitMs;
     const initial = parseWebUrl(requestedUrl, { allowFile: mode === "screenshot" });
     const operation = controlledSignal(
       parentSignal,
@@ -71,11 +82,11 @@ export class WebService {
     );
     try {
       if (initial.protocol === "file:") {
-        return await this.retrieveLocalScreenshot(initial, operation.signal);
+        return await this.retrieveLocalScreenshot(initial, operation.signal, screenshotWait);
       }
       if (mode === "fetch") return await this.retrieveCached(initial.href, operation.signal);
       if (mode === "render") return await this.render(initial.href, operation.signal);
-      return await this.retrieveScreenshot(initial.href, operation.signal);
+      return await this.retrieveScreenshot(initial.href, operation.signal, screenshotWait);
     } catch (error) {
       if (!(error instanceof WebFailureError)) throw error;
       const details: WebDetails = {
@@ -151,8 +162,9 @@ export class WebService {
   private async captureScreenshot(
     url: string,
     signal: AbortSignal,
+    waitMs: number,
   ): Promise<Extract<WebResult["content"][number], { type: "image" }>> {
-    const screenshot = await this.chromium.screenshot(url, signal);
+    const screenshot = await this.chromium.screenshot(url, signal, waitMs);
     if (!screenshot.screenshot) throw new Error("PEW-PEW: Chromium did not produce a screenshot");
     return {
       type: "image",
@@ -161,7 +173,11 @@ export class WebService {
     };
   }
 
-  private async retrieveScreenshot(url: string, signal: AbortSignal): Promise<WebResult> {
+  private async retrieveScreenshot(
+    url: string,
+    signal: AbortSignal,
+    waitMs: number,
+  ): Promise<WebResult> {
     const details: WebDetails = {
       outcome: "ok",
       mode: "screenshot",
@@ -171,14 +187,18 @@ export class WebService {
       format: "image",
       capture: SCREENSHOT_VIEWPORT,
     };
-    const image = await this.captureScreenshot(url, signal);
+    const image = await this.captureScreenshot(url, signal, waitMs);
     return {
       content: [{ type: "text", text: boundedText(details, metadata(details)) }, image],
       details,
     };
   }
 
-  private async retrieveLocalScreenshot(url: URL, signal: AbortSignal): Promise<WebResult> {
+  private async retrieveLocalScreenshot(
+    url: URL,
+    signal: AbortSignal,
+    waitMs: number,
+  ): Promise<WebResult> {
     let path: string;
     try {
       path = fileURLToPath(url);
@@ -206,7 +226,7 @@ export class WebService {
       format: "image",
       capture: SCREENSHOT_VIEWPORT,
     };
-    const image = await this.captureScreenshot(url.href, signal);
+    const image = await this.captureScreenshot(url.href, signal, waitMs);
     return {
       content: [{ type: "text", text: boundedText(details, metadata(details)) }, image],
       details,

@@ -12,12 +12,16 @@ profile when the request requires it.
 one Exa Contents request with `maxAgeHours: -1` and never contacts the
 target origin. `render` and `screenshot` directly navigate HTTP(S) URLs
 with the same human-managed persistent Chromium profile. Only
-`screenshot` accepts local `file://` URLs. Search/discovery and
-interactive browsing are outside PEW-PEW.
+`screenshot` accepts local `file://` URLs. Screenshots wait 5 seconds
+post-load by default for late-painted content such as Chromium's PDF
+viewer, with an optional 0–20,000 millisecond override inside the
+30-second operation budget. Search/discovery and interactive browsing
+are outside PEW-PEW.
 
 ## Invariants
 
-- One model-facing `web({url, mode})` tool.
+- One model-facing `web({url, mode, wait_ms})` tool. `wait_ms` is
+  optional and screenshot-only.
 - No origin preflight, `robots.txt`/`llms.txt` probing, crawling,
   interaction, credential handling, or automatic retries.
 - Browser modes are non-interactive. A human may establish a legitimate

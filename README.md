@@ -58,7 +58,8 @@ Pi sees one model-facing tool:
 ``` ts
 web({
   url,
-  mode?: "fetch" | "render" | "screenshot"
+  mode?: "fetch" | "render" | "screenshot",
+  wait_ms?: number // screenshot only
 })
 ```
 
@@ -68,7 +69,7 @@ Choose the mode that matches the task:
 |------------------|------------------|------------------|------------------|
 | `fetch` (default) | cached text could answer the request | HTTP(S) | contacts Exa only; returns cached text |
 | `render` | origin, session-dependent, or JavaScript-rendered text is required | HTTP(S) | opens the origin in Chromium; returns Markdown or bounded HTML |
-| `screenshot` | visual interpretation requires pixels, or a local document must be viewed | HTTP(S), `file://` | opens the resource in Chromium; returns a 1280x900 PNG |
+| `screenshot` | visual interpretation requires pixels, or a local document must be viewed | HTTP(S), `file://` | opens the resource in Chromium; waits after load and returns a 1280x900 viewport PNG |
 
 Go directly to `render` or `screenshot` when cached text cannot satisfy
 the stated requirement. PEW-PEW never changes modes automatically. A
@@ -163,7 +164,12 @@ web({ url: "file:///home/me/document.pdf#page=2", mode: "screenshot" })
 
 Local files are supported only for screenshots and must be no larger
 than 256 MiB. A PDF fragment such as `#page=2` can select a page in
-Chromium's PDF viewer.
+Chromium's PDF viewer. Screenshots wait 5 seconds after the page loads
+so the viewer and other delayed content have time to render. Set
+`wait_ms` to an integer from `0` to `20000` to override this delay. `0`
+still waits for page load but skips the extra delay. The delay counts
+toward the 30-second Chromium timeout. Do not pass `wait_ms` with
+`render` or `fetch`.
 
 HTML conversion discovers Pandoc in this order:
 
@@ -189,9 +195,10 @@ HTML instead of discarding the page.
 | local screenshot input            | 256 MiB              |
 | screenshot image                  | 10 MiB               |
 
-Cancellation propagates to Exa retrieval, Pandoc, and Chromium.
-Temporary screenshot files are removed after success, cancellation, or
-failure.
+Cancellation propagates to Exa retrieval, Pandoc, and Chromium,
+including the post-load screenshot delay. Screenshots are captured
+through a private Chromium pipe without writing a temporary image file
+or opening a debugging port.
 
 ## Tests
 

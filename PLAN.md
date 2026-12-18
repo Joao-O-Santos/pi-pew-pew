@@ -2,7 +2,8 @@
 
 ## Interface
 
-- Preserve the sole `web({url, mode})` API. `fetch` is the default.
+- Preserve the sole `web({url, mode, wait_ms})` tool. `fetch` is the
+  default mode; `wait_ms` is optional and screenshot-only.
 - `fetch` accepts HTTP(S) URLs, requires `EXA_API_KEY`, and sends one
   Exa Contents request with `maxAgeHours: -1`. It is cache-only, never
   contacts the requested origin, and never escalates automatically.
@@ -10,7 +11,11 @@
   a dedicated persistent profile. Pandoc converts the DOM to Markdown
   when available; otherwise PEW-PEW returns bounded HTML.
 - `screenshot` accepts HTTP(S) and local `file://` URLs and captures a
-  1280x900 PNG through the same Chromium profile.
+  1280x900 PNG through the same Chromium profile. It uses a fresh tab
+  over Chromium's private debugging pipe and waits for the requested
+  navigation's load, then waits 5 seconds by default. `wait_ms` can
+  override the extra delay with an integer from 0 to 20,000. The
+  30-second budget includes launch, load, the delay, and capture.
 
 ## Boundaries
 
