@@ -39,16 +39,16 @@ canonical files.
 
 ## Previous action
 
-Published signed tag `v0.5.3` at
-`adf5e2b841ba9bc88c590db58ea1cb5fbed97ae6` for Pi 1.5.1. Main pipeline
-`3049475097` and release pipeline `3049671993` passed validation, Pages,
-and publication. npm version/latest/gitHead and all 13 published files
-match the release; tarball integrity and provenance metadata were
-checked. TypeBox remains a host-provided peer dependency at runtime.
+Published signed tag `v0.6.0` at
+`d8444f3caa1138d91438b69c24090ffbc378a784`. The [main pipeline](https://gitlab.com/Joao-O-Santos/pi-pew-pew/-/pipelines/3219421018)
+and [tag pipeline](https://gitlab.com/Joao-O-Santos/pi-pew-pew/-/pipelines/3219421034)
+passed, including Pages and npm publication from the tag. Verified npm
+`latest`, `gitHead`, both tarball checksums, and all 15 files against the
+signed tag. The SLSA provenance metadata names the same commit, tarball,
+and tag publish job. TypeBox remains a host-provided peer dependency.
 
 ## Immediate next step
 
-Release 0.6.0 with the configurable screenshot wait and verify the npm
-package against the signed tag. Preserve the three-mode boundary: use
-`pi-chrome-use` for interactive browser work and a separate research
-tool to discover URLs.
+Monitor 0.6.0's screenshot timing, particularly for PDF captures.
+Preserve the three-mode boundary: use `pi-chrome-use` for interactive
+browser work and a separate research tool to discover URLs.
